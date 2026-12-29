@@ -6,19 +6,21 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <title>筋トレしよう</title>
 <meta property="og:title" content="筋トレしよう"><meta property="og:type" content="website"><meta property="og:url" content="https://sorafjah.github.io/ashi-koshi/"><meta property="og:image" content="https://sorafjah.github.io/ashi-koshi/ogp.jpg"><meta property="og:description" content="3Dのトレーナーと いっしょに、声に合わせて 足腰をきたえよう"><meta name="twitter:card" content="summary_large_image">
-<meta name="claude:search" content="足腰をきたえる 7つの運動を、3Dの女性トレーナーの お手本と 声に合わせて行うアプリ。スクワットやランジを選ぶか ルーレットで決め、2カウントで下げて 2カウントで上げる。回数・セット・休けいを変えられる。">
+<meta name="claude:search" content="足腰をきたえる 7つの運動を、女性トレーナーか 黒スーツのおじさん（3D）の お手本と 声に合わせて行うアプリ。スクワットやランジを選ぶか ルーレットで決め、2カウントで下げて 2カウントで上げる。回数・セット・休けいを変えられる。">
 <meta name="description" content="3Dのトレーナーと いっしょに、声に合わせて 足腰をきたえるアプリ">
 <meta name="theme-color" content="#dfe9ee">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2026-12-29b">
+<link rel="stylesheet" href="style.css?v=2026-12-29c">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script>
 </head>
 <body data-mode="load">
-<!-- build 2026-12-29b -->
-<canvas id="view" aria-label="お手本を見せる 3Dのトレーナー"></canvas><div id="dip"></div>
+<!-- build 2026-12-29c -->
+<canvas id="view" aria-label="お手本を見せる 3Dの先生"></canvas><div id="dip"></div>
 
 <main id="home" hidden>
+  <div id="coach" role="group" aria-label="先生を選ぶ"><span><ruby>先生<rt>せんせい</rt></ruby></span><button data-coach="woman" aria-pressed="true">お<ruby>姉<rt>ねえ</rt></ruby>さん</button><button data-coach="ojisan" aria-pressed="false">おじさん</button></div>
+  <p id="wait" hidden>よみこみ中…</p>
   <div class="panel">
     <p id="log" hidden></p>
     <div id="cards"></div>
@@ -43,6 +45,6 @@
 <button id="help" aria-label="使いかたを見る">？</button>
 <div id="ver"></div>
 <div id="load"><p>よみこみ中…</p></div>
-<script type="module" src="js/main.js?v=2026-12-29b"></script>
+<script type="module" src="js/main.js?v=2026-12-29c"></script>
 </body>
 </html>

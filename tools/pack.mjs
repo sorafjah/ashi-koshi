@@ -1,7 +1,7 @@
 // 1人分の声を 1本の mp3 にまとめる。頭に目印の音。clips[k] = [始まり, 長さ, 声が立ち上がるまで]
 import fs from 'fs';import {execFileSync} from 'child_process';import {LINES} from './lines.mjs';
 const SR=24000,OUT='/home/user/ashi-koshi/voice/';fs.mkdirSync(OUT,{recursive:true});
-for(const v of ['oneesan','sasayaki']){const parts=[],clips={};let n=0;const push=a=>{parts.push(a);n+=a.length};
+for(const v of (process.env.V||'oneesan,sasayaki,yamato').split(',')){const parts=[],clips={};let n=0;const push=a=>{parts.push(a);n+=a.length};
  const mk=new Float32Array(SR*.4);for(let i=0;i<240;i++)mk[2400+i]=.8*Math.sin(i*2*Math.PI*1000/SR+Math.PI/2);push(mk);
  for(const k in LINES){const b=fs.readFileSync(`raw/${v}_${k}.f32`),a=new Float32Array(b.buffer.slice(b.byteOffset,b.byteOffset+b.length));
   const w=240,e=[];for(let i=0;i<a.length;i+=w){let s=0;for(let j=i;j<Math.min(a.length,i+w);j++)s+=a[j]*a[j];e.push(Math.sqrt(s/w))}

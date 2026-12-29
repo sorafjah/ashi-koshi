@@ -1,7 +1,7 @@
 // 3D：部屋・トレーナー・カメラ
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { CFG, VERSION } from './cfg.js';
+import { CFG, VERSION } from './cfg.js?v=2026-12-29c';
 const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; };
 const lerp = (a, b, t) => a + (b - a) * t, cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 
@@ -31,27 +31,37 @@ export function makeStage(canvas) {
   // ウォールシット用の壁
   const panel = S.panel = new T.Mesh(new T.BoxGeometry(1.7, 2.05, 0.1), new T.MeshStandardMaterial({ color: 0xf3ece0, roughness: 0.95 })); panel.position.set(0, 1.011, -0.165); panel.receiveShadow = panel.castShadow = true; panel.visible = false; sc.add(panel);
 
-  let mixer, acts = {}, root, gltf; const spring = { a: 0, v: 0, y: null };
+  let cur0 = null; const spring = { a: 0, v: 0, y: null }, coaches = {};
   // 画像は ふつうの <img> と同じ道で読む（きびしい設定のページでも 色が出るように）
   const gl = new GLTFLoader(); gl.register((p) => { p.textureLoader = new T.TextureLoader(); return { name: 'img' }; });
-  S.ready = gl.loadAsync(`model/trainer.glb?v=${VERSION}`).then((g) => {
-    gltf = g; root = g.scene; mixer = new T.AnimationMixer(root);
-    root.traverse((o) => { if (o.isBone) S.B[o.name] = o; if (o.isMesh) { S.mesh = o; o.frustumCulled = false; o.castShadow = o.receiveShadow = true; const m = o.material; m.map.anisotropy = 4; o.material = new T.MeshStandardMaterial({ map: m.map, roughness: 0.8, metalness: 0 }); } });
-    g.animations.forEach((c) => { acts[c.name] = mixer.clipAction(c); }); sc.add(root); S.dur = (n) => acts[n].getClip().duration; S.pose('Idle_Loop', 0);
-  });
+  // 先生：file = モデル、head・breath = 息づかいで動かす骨、hair = ゆれる髪
+  const COACH = {
+    woman: { file: 'trainer', head: 'Head', breath: ['spine_03', 'neck_01'], hair: ['hair_01', 'hair_02', 'hair_03'] },
+    ojisan: { file: 'ojisan', head: 'head', breath: ['chest', 'neck'], hair: [] },
+  };
+  const load = (id) => coaches[id] || (coaches[id] = gl.loadAsync(`model/${COACH[id].file}.glb?v=${VERSION}`).then((g) => {
+    const c = { ...COACH[id], id, root: g.scene, mixer: new T.AnimationMixer(g.scene), acts: {}, B: {}, base: {} };
+    c.root.traverse((o) => { if (o.isBone) c.B[o.name] = o; if (o.isMesh) { c.mesh = o; o.frustumCulled = false; o.castShadow = o.receiveShadow = true; const m = o.material; if (id === 'woman') { m.map.anisotropy = 4; o.material = new T.MeshStandardMaterial({ map: m.map, roughness: 0.8, metalness: 0 }); } else m.metalness = 0.1; } });
+    g.animations.forEach((a) => { c.acts[a.name] = c.mixer.clipAction(a); }); c.root.visible = false; sc.add(c.root); return c;
+  }).catch((e) => { delete coaches[id]; throw e; }));
+  // 先生を切りかえる（はじめて呼ぶ先生は 読みこんでから）
+  let want0 = 'woman';
+  S.use = (id) => { want0 = id; return load(id).then((c) => { if (want0 !== id || cur0 === c) return; if (cur0) cur0.root.visible = false; cur0 = c; c.root.visible = true; S.coach = id; S.B = c.B; S.mesh = c.mesh; S.clip = null; S.pose('Idle_Loop', 0); }); };
+  S.dur = (n) => cur0.acts[n].getClip().duration;
+  S.ready = S.use('woman');
   // clip の t 秒の姿勢にする（運動の動きは t = 深さ 0〜1）
-  const ADD = ['spine_03', 'neck_01', 'hair_01', 'hair_02', 'hair_03'], base = {};
   // 同じ姿勢が続くと mixer は骨を書きなおさない。息づかいなどを重ねる前の向きに いつも戻しておく（戻さないと 少しずつ回り続ける）
-  const back = () => { for (const n of ADD) if (base[n]) S.B[n].quaternion.copy(base[n]); }, keep = () => { for (const n of ADD) (base[n] || (base[n] = new T.Quaternion())).copy(S.B[n].quaternion); };
-  S.pose = (name, t) => { if (!mixer) return; back(); if (S.clip !== name) { mixer.stopAllAction(); const a = acts[name]; a.reset(); a.setLoop(T.LoopRepeat); a.play(); S.clip = name; spring.y = null; } const d = S.dur(name); acts[name].time = name.endsWith('_Loop') || name === 'Stretch' ? t % d : cl(t, 0, 0.99999); mixer.update(0); keep(); S.t = t; };
+  const added = () => cur0.breath.concat(cur0.hair);
+  const back = () => { for (const n of added()) if (cur0.base[n]) S.B[n].quaternion.copy(cur0.base[n]); }, keep = () => { for (const n of added()) (cur0.base[n] || (cur0.base[n] = new T.Quaternion())).copy(S.B[n].quaternion); };
+  S.pose = (name, t) => { if (!cur0) return; const { mixer, acts } = cur0; back(); if (S.clip !== name) { mixer.stopAllAction(); const a = acts[name]; a.reset(); a.setLoop(T.LoopRepeat); a.play(); S.clip = name; spring.y = null; } const d = S.dur(name); acts[name].time = name.endsWith('_Loop') || name === 'Stretch' ? t % d : cl(t, 0, 0.99999); mixer.update(0); keep(); S.t = t; };
   const q = new T.Quaternion(), ax = new T.Vector3(1, 0, 0), v = new T.Vector3();
   // 息づかいと 髪のゆれ（足もとには さわらない）
   S.alive = (now, dt, still) => {
-    if (!mixer) return; const B = S.B, idle = S.clip.endsWith('_Loop');
-    if (!idle) { const b = Math.sin(now * 1.9) * 0.011; B.spine_03.quaternion.multiply(q.setFromAxisAngle(ax, -b)); B.neck_01.quaternion.multiply(q.setFromAxisAngle(ax, b)); }
-    if (still) return; root.updateMatrixWorld(true); const y = B.Head.getWorldPosition(v).y; if (spring.y === null) { spring.y = y; spring.a = spring.v = 0; }
+    if (!cur0) return; const B = S.B, idle = S.clip.endsWith('_Loop');
+    if (!idle) { const b = Math.sin(now * 1.9) * 0.011; B[cur0.breath[0]].quaternion.multiply(q.setFromAxisAngle(ax, -b)); B[cur0.breath[1]].quaternion.multiply(q.setFromAxisAngle(ax, b)); }
+    if (still || !cur0.hair.length) return; cur0.root.updateMatrixWorld(true); const y = B[cur0.head].getWorldPosition(v).y; if (spring.y === null) { spring.y = y; spring.a = spring.v = 0; }
     if (dt > 0) { const vy = cl((y - spring.y) / dt, -1.5, 1.5); spring.y = y; spring.v += ((-vy * 0.5 - spring.a) * 60 - spring.v * 7) * dt; spring.a = cl(spring.a + spring.v * dt, -0.6, 0.6); }
-    for (const [n, k] of [['hair_01', 0.5], ['hair_02', 0.35], ['hair_03', 0.3]]) B[n].quaternion.multiply(q.setFromAxisAngle(ax, spring.a * k));
+    cur0.hair.forEach((n, i) => B[n].quaternion.multiply(q.setFromAxisAngle(ax, spring.a * [0.5, 0.35, 0.3][i])));
   };
   // カメラ：box が 画面の空いている所 rect（左・上・幅・高さ、0〜1）に ちょうど入るようにする
   const cur = { a: 20, e: 4, d: 6, c: new T.Vector3(0, 0.85, 0), ox: 0, oy: 0 }; let init = false; const want = { a: 20, e: 4, box: [0, 0.85, 0, 1, 1.8, 0.6] };

@@ -1,5 +1,5 @@
 // 音。時計は AudioContext の時刻を使う（声と動きを 同じ時計で動かすため）
-import { CFG, VERSION } from './cfg.js';
+import { CFG, VERSION } from './cfg.js?v=2026-12-29c';
 export const A = { ctx: null, bufs: {}, meta: null, shift: {}, manual: null, music: true };
 let vg, mg, sg, live = [];
 const comp = () => { const c = A.ctx.createDynamicsCompressor(); c.threshold.value = -8; c.ratio.value = 6; c.connect(A.ctx.destination); return c; };

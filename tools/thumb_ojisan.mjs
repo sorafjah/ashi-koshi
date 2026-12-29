@@ -1,0 +1,6 @@
+// おじさん先生の 選ぶカードの絵（img/o_*.webp）
+import {open} from './srv.mjs';import fs from 'fs';
+const {p,close}=await open({q:'tools/ojisan.html'});await p.waitForFunction('window.ready',null,{timeout:60000});
+const L={wide:['WideSquat',.9,10,0,.78,0,1.7],split:['SplitSquat',.95,60,0,.72,0,1.6],back:['BackLunge',.95,60,0,.72,-.27,1.6],side:['SideLunge',1,0,.3,.72,0,1.6],hip:['HipLift',1,75,0,.32,-.1,1.45],calf:['CalfRaise',1,65,0,.88,0,1.9],wall:['WallSit',1,62,0,.68,.2,1.55]};
+for(const k in L){const u=await p.evaluate(([n,u,a,x,y,z,h])=>{if(!window.tr){window.tr=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});tr.setSize(520,400)}scene.background=null;scene.remove(gr);apply(n,Math.min(u,.999));const c=new T.OrthographicCamera(-h*.65,h*.65,h/2,-h/2,.1,20),A=a*Math.PI/180;c.position.set(x+Math.sin(A)*6,y+.3,z+Math.cos(A)*6);c.lookAt(x,y,z);tr.render(scene,c);const o=document.createElement('canvas');o.width=260;o.height=200;const q=o.getContext('2d');q.imageSmoothingQuality='high';q.drawImage(tr.domElement,0,0,260,200);return o.toDataURL('image/webp',.86)},L[k]);fs.writeFileSync(`/home/user/ashi-koshi/img/o_${k}.webp`,Buffer.from(u.split(',')[1],'base64'))}
+console.log(p.errs);await close();
