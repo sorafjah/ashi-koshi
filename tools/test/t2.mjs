@@ -1,0 +1,12 @@
+import {open} from './srv.mjs';import {execFileSync} from 'child_process';
+const [w,h,tag]=[+process.argv[2],+process.argv[3],process.argv[4]];const {p,close}=await open({w,h,touch:1});await p.waitForFunction('window.__game&&__game.frames>2',null,{timeout:60000});
+let n=0;const shot=async()=>p.screenshot({path:`/tmp/${tag}${n++}.png`});await p.evaluate('__game.api.tick(1,.01)');
+await p.evaluate("document.head.insertAdjacentHTML('beforeend','<style>#dip{display:none}</style>')");
+await shot();await p.tap('[data-a=help2]');await shot();await p.tap('[data-a=enter]');await p.waitForTimeout(300);await p.evaluate('__game.api.tick(1,1.9);__game.api.tick(1,.01)');await shot();await p.tap('#sum');await shot();await p.tap('[data-a=setok]');
+await p.evaluate("for(const k of ['split','back','side','hip','calf','wall'])__game.api.toggle(k);__game.api.start()");await p.waitForFunction("__game.state.mode==='play'",null,{timeout:20000});
+const go=async(id,k,off,cam=0)=>{await p.evaluate(([id,k,off,cam])=>{const G=__game.state;G.cam=cam;const i=G.P.findIndex(a=>a.k===k&&a.ex.id===id&&(k!=='rep'||a.rep===2));__game.api.jump(i,off-.4);for(let j=0;j<4;j++)__game.api.tick(1,.1);for(let j=0;j<60;j++)__game.stage.update(1/30);__game.api.tick(1,.0001)},[id,k,off,cam]);await shot()};
+for(const [i,c] of [['wide',0],['split',0],['back',0],['side',0],['hip',0],['calf',0]])await go(i,'rep',2.4,c);
+await go('wall','hold',6);await go('wide','intro',3);await go('split','rest',2);await p.tap('#pause');await shot();await p.tap('[data-a=resume]');await p.waitForTimeout(100);
+await p.evaluate("(()=>{const G=__game.state;const i=G.P.findIndex(a=>a.k==='rep');__game.api.jump(i,0);for(let j=0;j<20;j++)__game.api.tick(20,.05)})()");await p.tap('#end');await p.tap('[data-a=stop]');await p.waitForTimeout(100);await p.evaluate("for(let j=0;j<60;j++)__game.stage.update(1/30);__game.api.tick(1,.01)");await shot();
+console.log(tag,'miss',await p.evaluate(async()=>{const m=await import('/js/text.js');return[...(m.R.miss||[])].join('  ')}),'はみ出し',await p.evaluate(()=>[...document.querySelectorAll('button')].filter(b=>b.offsetParent&&b.scrollWidth>b.clientWidth+1).map(b=>b.textContent).join()));await close();
+execFileSync('ffmpeg',['-y','-loglevel','error','-i',`/tmp/${tag}%d.png`,'-vf',`scale=${w>h?620:375}:-1,tile=${w>h?3:7}x${w>h?5:2}`,'-frames:v','1',`/tmp/${tag}.png`]);
