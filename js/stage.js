@@ -1,7 +1,7 @@
 // 3D：部屋・トレーナー・カメラ
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { CFG, VERSION } from './cfg.js?v=2026-12-29c';
+import { CFG, VERSION } from './cfg.js?v=2026-12-29d';
 const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; };
 const lerp = (a, b, t) => a + (b - a) * t, cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 
@@ -63,6 +63,9 @@ export function makeStage(canvas) {
     if (dt > 0) { const vy = cl((y - spring.y) / dt, -1.5, 1.5); spring.y = y; spring.v += ((-vy * 0.5 - spring.a) * 60 - spring.v * 7) * dt; spring.a = cl(spring.a + spring.v * dt, -0.6, 0.6); }
     cur0.hair.forEach((n, i) => B[n].quaternion.multiply(q.setFromAxisAngle(ax, spring.a * [0.5, 0.35, 0.3][i])));
   };
+  // 先生の頭の 画面での位置（CSS の px）。吹き出しを そばに出すのに使う
+  const hv = new T.Vector3();
+  S.head = () => { if (!cur0) return null; cur0.B[cur0.head].getWorldPosition(hv); hv.y += 0.1; hv.project(cam); return [(hv.x + 1) / 2 * canvas.clientWidth, (1 - hv.y) / 2 * canvas.clientHeight]; };
   // カメラ：box が 画面の空いている所 rect（左・上・幅・高さ、0〜1）に ちょうど入るようにする
   const cur = { a: 20, e: 4, d: 6, c: new T.Vector3(0, 0.85, 0), ox: 0, oy: 0 }; let init = false; const want = { a: 20, e: 4, box: [0, 0.85, 0, 1, 1.8, 0.6] };
   S.look = (a, box, e = 4, snap = false) => { want.a = a; want.box = box; want.e = e; if (snap) init = false; };

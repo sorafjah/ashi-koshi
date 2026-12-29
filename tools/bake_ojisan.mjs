@@ -17,4 +17,6 @@ const nodes=Object.fromEntries(r.listNodes().map(n=>[n.getName(),n]));
 for(const c of clips){const an=doc.createAnimation(c.name),t=doc.createAccessor().setType('SCALAR').setArray(new Float32Array(c.times)).setBuffer(buf);
  const add=(n,path,arr,type)=>{if(!nodes[n])throw Error('node '+n);const s=doc.createAnimationSampler().setInput(t).setOutput(doc.createAccessor().setType(type).setArray(arr).setBuffer(buf)).setInterpolation('LINEAR');an.addSampler(s).addChannel(doc.createAnimationChannel().setTargetNode(nodes[n]).setTargetPath(path).setSampler(s))};
  add('hips','translation',new Float32Array(c.pos),'VEC3');for(const b in c.q)add(b,'rotation',new Float32Array(c.q[b]),'VEC4')}
+// 手袋を はずして素手に（tools/bare_hands.py で作った絵に差しかえる）
+for(const [n,f] of [['t_color','ojisan_color.jpg'],['t_orm','ojisan_orm.jpg']]){const t=r.listTextures().find(t=>t.getName()===n);if(!t)throw Error('texture '+n);t.setImage(fs.readFileSync(APP+'/tools/'+f))}
 await doc.transform(dedup(),prune({keepLeaves:true}));await io.write(APP+'/model/ojisan.glb',doc);console.log(fs.statSync(APP+'/model/ojisan.glb').size);

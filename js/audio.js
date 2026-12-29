@@ -1,10 +1,13 @@
 // 音。時計は AudioContext の時刻を使う（声と動きを 同じ時計で動かすため）
-import { CFG, VERSION } from './cfg.js?v=2026-12-29c';
+import { CFG, VERSION } from './cfg.js?v=2026-12-29d';
+import { LINES } from './lines.js?v=2026-12-29d';
+// 声の名前が 'none' のときは 音を出さず、吹き出しを読む長さだけを返す
+const readLen = (k) => (/^(n\d|k\d|go)/.test(k) ? 0.8 : Math.min(/^(g\d|left|half|f_)/.test(k) ? 2.3 : 9, 0.6 + LINES[k].length * 0.12));
 export const A = { ctx: null, bufs: {}, meta: null, shift: {}, manual: null, music: true };
 let vg, mg, sg, live = [];
 const comp = () => { const c = A.ctx.createDynamicsCompressor(); c.threshold.value = -8; c.ratio.value = 6; c.connect(A.ctx.destination); return c; };
 let raw = {};
-export function prefetch(v) { return raw[v] || (raw[v] = Promise.all([fetch(`voice/${v}.mp3?v=${VERSION}`).then((r) => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }), fetch(`voice/${v}.json?v=${VERSION}`).then((r) => r.json())]).catch((e) => { delete raw[v]; throw e; })); }
+export function prefetch(v) { if (v === 'none') return Promise.resolve(); return raw[v] || (raw[v] = Promise.all([fetch(`voice/${v}.mp3?v=${VERSION}`).then((r) => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }), fetch(`voice/${v}.json?v=${VERSION}`).then((r) => r.json())]).catch((e) => { delete raw[v]; throw e; })); }
 export async function unlock() {
   if (!A.ctx) {
     A.ctx = new (window.AudioContext || window.webkitAudioContext)(); const c = comp();
@@ -13,13 +16,13 @@ export async function unlock() {
   if (A.ctx.state !== 'running') await Promise.race([A.ctx.resume().catch(() => 0), new Promise((r) => setTimeout(r, 700))]);
 }
 export async function loadVoice(v) {
-  if (A.bufs[v]) return; const [ab, m] = await prefetch(v);
+  if (v === 'none' || A.bufs[v]) return; const [ab, m] = await prefetch(v);
   const buf = await new Promise((ok, ng) => { const p = A.ctx.decodeAudioData(ab.slice(0), ok, ng); if (p && p.catch) p.catch(ng); });
   // 端末によって mp3 の頭に すきまが付くので、頭の目印の音で ずれを測る
   const d = buf.getChannelData(0); let i = 0; const n = Math.floor(buf.sampleRate * 0.35); while (i < n && Math.abs(d[i]) < 0.35) i++;
   A.shift[v] = i < n ? i / buf.sampleRate - m.mark : 0; A.bufs[v] = { buf, m };
 }
-export const vlen = (v, k) => (A.bufs[v] ? A.bufs[v].m.clips[k][1] : 1.5);
+export const vlen = (v, k) => (v === 'none' ? readLen(k) : A.bufs[v] ? A.bufs[v].m.clips[k][1] : 1.5);
 // 時計。音が動かない端末では ふつうの時計で進める
 let perfBase = null;
 export function now() {

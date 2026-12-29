@@ -1,5 +1,5 @@
 // 調整値はここにまとめる
-export const VERSION = '2026-12-29c';
+export const VERSION = '2026-12-29d';
 export const CFG = {
   SAVE: true,                        // 続けた日を この端末の中に記録する（とふぃさん OK 2026-12-29）
   reps: [4, 6, 8, 10, 12, 14, 16, 20], sets: [1, 2, 3, 4, 5], rest: [10, 20, 30, 45, 60, 90, 120], hold: [10, 15, 20, 30, 45, 60],

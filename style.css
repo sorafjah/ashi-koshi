@@ -88,10 +88,14 @@ rt{font-size:.5em;font-weight:400;line-height:1.1}
 @media (orientation:landscape) and (min-width:1060px) and (min-height:600px){#rail{right:460px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 
-/* 先生を選ぶ（3D の左上） */
-#coach{position:absolute;left:calc(8px + var(--sl));top:calc(10px + var(--st));display:flex;align-items:center;gap:3px;padding:3px 3px 3px 9px;background:rgba(255,255,255,.93);border-radius:14px;pointer-events:auto;font-weight:700;font-size:13px;line-height:1.5}
-#coach span{color:var(--soft);padding-right:3px}
-#coach button{min-height:38px;padding:0 10px;border-radius:11px;font-weight:700;font-size:14px}
-#coach button[aria-pressed="true"]{background:var(--ink);color:#fff}
-#wait{position:absolute;left:calc(12px + var(--sl));top:calc(62px + var(--st));font-size:13px;font-weight:700;background:#fff;border-radius:8px;padding:2px 10px}
+/* おじさん先生の 吹き出し（声のかわり） */
+#bubble{position:absolute;left:0;top:0;z-index:2;background:#fff;border:2.5px solid var(--ink);border-radius:18px;padding:7px 14px;font-weight:700;font-size:17px;line-height:1.7;width:max-content;max-width:min(300px,78vw);text-align:center;text-wrap:balance;pointer-events:none}
+#bubble::after{content:"";position:absolute;width:11px;height:11px;background:#fff;border:solid var(--ink);border-width:0 2.5px 2.5px 0}
+#bubble.down::after{left:var(--tail);bottom:-8px;transform:translateX(-50%) rotate(45deg)}
+#bubble.right::after{right:-8px;top:50%;transform:translateY(-50%) rotate(-45deg)}
+#bubble.count{font-size:24px;min-width:96px}
+@media (max-height:600px){#bubble{font-size:15px;padding:4px 10px;line-height:1.65}#bubble.count{font-size:20px}}
 .app{text-align:center;font-weight:700;font-size:22px}
+
+#wait{position:absolute;z-index:8;left:50%;transform:translateX(-50%);top:calc(12px + var(--st));font-size:14px;font-weight:700;background:#fff;border-radius:8px;padding:4px 12px}
+#over.low .row .sub{white-space:nowrap;padding:2px 6px;font-size:15px}

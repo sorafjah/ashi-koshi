@@ -1,6 +1,6 @@
 // 声と動きの予定表。すべて「時刻 t からの秒」で並べる。動きも声も この1本の予定表から出すので ずれない
-import { CFG } from './cfg.js?v=2026-12-29c';
-import { byId } from './ex.js?v=2026-12-29c';
+import { CFG } from './cfg.js?v=2026-12-29d';
+import { byId } from './ex.js?v=2026-12-29d';
 const bag = {}; let last = '';
 function pick(name, arr) { let b = bag[name]; if (!b || !b.length) { b = bag[name] = arr.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } if (b[b.length - 1] === last && b.length > 1) b.unshift(b.pop()); } return (last = b.pop()); }
 const keys = (p, n) => Array.from({ length: n }, (_, i) => p + String(i + 1).padStart(2, '0'));
