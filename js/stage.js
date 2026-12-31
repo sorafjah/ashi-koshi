@@ -1,7 +1,8 @@
 // 3D：部屋・トレーナー・カメラ
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { CFG, VERSION } from './cfg.js?v=2026-12-29d';
+import { CFG, VERSION } from './cfg.js?v=2026-12-31a';
+import { COACHES } from './coach.js?v=2026-12-31a';
 const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; };
 const lerp = (a, b, t) => a + (b - a) * t, cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 
@@ -34,14 +35,11 @@ export function makeStage(canvas) {
   let cur0 = null; const spring = { a: 0, v: 0, y: null }, coaches = {};
   // 画像は ふつうの <img> と同じ道で読む（きびしい設定のページでも 色が出るように）
   const gl = new GLTFLoader(); gl.register((p) => { p.textureLoader = new T.TextureLoader(); return { name: 'img' }; });
-  // 先生：file = モデル、head・breath = 息づかいで動かす骨、hair = ゆれる髪
-  const COACH = {
-    woman: { file: 'trainer', head: 'Head', breath: ['spine_03', 'neck_01'], hair: ['hair_01', 'hair_02', 'hair_03'] },
-    ojisan: { file: 'ojisan', head: 'head', breath: ['chest', 'neck'], hair: [] },
-  };
-  const load = (id) => coaches[id] || (coaches[id] = gl.loadAsync(`model/${COACH[id].file}.glb?v=${VERSION}`).then((g) => {
-    const c = { ...COACH[id], id, root: g.scene, mixer: new T.AnimationMixer(g.scene), acts: {}, B: {}, base: {} };
-    c.root.traverse((o) => { if (o.isBone) c.B[o.name] = o; if (o.isMesh) { c.mesh = o; o.frustumCulled = false; o.castShadow = o.receiveShadow = true; const m = o.material; if (id === 'woman') { m.map.anisotropy = 4; o.material = new T.MeshStandardMaterial({ map: m.map, roughness: 0.8, metalness: 0 }); } else m.metalness = 0.1; } });
+  const load = (id) => coaches[id] || (coaches[id] = gl.loadAsync(`model/${COACHES[id].file}.glb?v=${VERSION}`).then((g) => {
+    const done = new Set(), c = { ...COACHES[id], id, root: g.scene, mixer: new T.AnimationMixer(g.scene), acts: {}, B: {}, base: {} };
+    c.root.traverse((o) => { if (o.isBone) c.B[o.name] = o; if (o.isMesh) { c.mesh = o; o.frustumCulled = false; o.castShadow = o.receiveShadow = true; const m = o.material; if (id === 'woman') { m.map.anisotropy = 4; o.material = new T.MeshStandardMaterial({ map: m.map, roughness: 0.8, metalness: 0 }); } else if (!done.has(m)) { done.add(m); m.metalness = 0.1;
+      // パーカーの女性の 顔と手は、頬に かたい影が出ないように 色の一部を 自分で光らせる（threejs の megane-girl.js と同じ）
+      if (id === 'parka' && /^(Skin|SkinPlain|Ear)$/.test(m.name)) { m.emissive.copy(m.color).multiplyScalar(0.45); if (m.map) m.emissiveMap = m.map; m.color.multiplyScalar(0.7); } } } });
     g.animations.forEach((a) => { c.acts[a.name] = c.mixer.clipAction(a); }); c.root.visible = false; sc.add(c.root); return c;
   }).catch((e) => { delete coaches[id]; throw e; }));
   // 先生を切りかえる（はじめて呼ぶ先生は 読みこんでから）

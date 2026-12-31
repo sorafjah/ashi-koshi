@@ -1,12 +1,14 @@
 <!doctype html><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script><body style="margin:0"><script type="module">
-import * as T from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {makeRetarget} from '/tools/retarget.js';
+import * as T from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {makeRetarget,humanNames} from '/tools/retarget.js';
+import {sharpenKnees} from '/tools/knees.js';
+const who=new URLSearchParams(location.search).get('who')||'ojisan';
 const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(230,300);document.body.append(r.domElement);
 const s=new T.Scene();s.background=new T.Color(0xdde4ec);s.add(new T.HemisphereLight(0xffffff,0xcccccc,2.2));const dl=new T.DirectionalLight(0xffffff,1.4);dl.position.set(-2,4,4);s.add(dl);const gr=new T.GridHelper(4,20,0x8090a0,0xb0bcc8);s.add(gr);
-const L=new GLTFLoader(),tg=await L.loadAsync('/model/trainer.glb'),mg=await L.loadAsync('/tools/man_base.glb');s.add(mg.scene);let mesh;mg.scene.traverse(o=>{if(o.isMesh){mesh=o;o.frustumCulled=false;o.material.metalness=0}});
-const apply=makeRetarget(tg,mg);const cam=new T.OrthographicCamera(-.85,.85,2.0,-.22,.1,20);
-const pos=mesh.geometry.attributes.position,si=mesh.geometry.attributes.skinIndex,sw=mesh.geometry.attributes.skinWeight,bn=mesh.skeleton.bones.map(b=>b.name),dom=[];
-for(let i=0;i<pos.count;i++){let b=0,m=0;for(let k=0;k<4;k++){const w=sw.getComponent(i,k);if(w>m){m=w;b=si.getComponent(i,k)}}dom.push(bn[b])}
-window.verts=(re,st=3)=>{const o=[];mesh.skeleton.update();for(let i=0;i<pos.count;i+=st)if(re.test(dom[i])){const v=new T.Vector3().fromBufferAttribute(pos,i);mesh.applyBoneTransform(i,v);v.applyMatrix4(mesh.matrixWorld);o.push(v)}return o};
-Object.assign(window,{T,apply,mg,tg,mesh,dom,scene:s,renderer:r,gr});
+const L=new GLTFLoader(),tg=await L.loadAsync('/model/trainer.glb'),mg=await L.loadAsync(who==='ojisan'?'/tools/man_base.glb':`/tools/${who}_base.glb`);s.add(mg.scene);const meshes=[];mg.scene.traverse(o=>{if(o.isMesh){meshes.push(o);o.frustumCulled=false;o.material.metalness=0}});const back=who==='ojisan'?{}:humanNames(mg),mesh=meshes[0];
+if(who==='parka')for(const m of meshes){if(!m.isSkinnedMesh)continue;const bn=m.skeleton.bones.map(b=>b.name),a=m.geometry.attributes,n=a.position.count,J=[],W=[];for(let i=0;i<n;i++)for(let k=0;k<4;k++){J.push(a.skinIndex.getComponent(i,k));W.push(a.skinWeight.getComponent(i,k))}sharpenKnees(J,W,['L','R'].map(s=>[bn.indexOf('leg'+s),bn.indexOf('shin'+s)]));m.geometry.setAttribute('skinWeight',new T.Float32BufferAttribute(W,4))}
+const OPT={ojisan:{},jersey:{lie:.02,liftLie:.052},parka:{lie:.034,liftLie:0}};const apply=makeRetarget(tg,mg,OPT[who]);const cam=new T.OrthographicCamera(-.85,.85,2.0,-.22,.1,20);
+const SK=meshes.filter(o=>o.isSkinnedMesh).map(o=>{const si=o.geometry.attributes.skinIndex,sw=o.geometry.attributes.skinWeight,bn=o.skeleton.bones.map(b=>b.name),dom=[];for(let i=0;i<si.count;i++){let b=0,m=0;for(let k=0;k<4;k++){const w=sw.getComponent(i,k);if(w>m){m=w;b=si.getComponent(i,k)}}dom.push(bn[b])}return{o,dom}});
+window.verts=(re,st=3)=>{const out=[];for(const{o,dom}of SK){o.skeleton.update();const pos=o.geometry.attributes.position;for(let i=0;i<pos.count;i+=st)if(re.test(dom[i])){const v=new T.Vector3().fromBufferAttribute(pos,i);o.applyBoneTransform(i,v);v.applyMatrix4(o.matrixWorld);out.push(v)}}return out};
+Object.assign(window,{T,apply,mg,tg,mesh,meshes,back,who,scene:s,renderer:r,gr});
 window.dur=c=>tg.animations.find(a=>a.name===c).duration;
 window.shot=(deg,cx=0,cz=0)=>{const a=deg*Math.PI/180;cam.position.set(cx+Math.sin(a)*6,0,cz+Math.cos(a)*6);cam.lookAt(cx,0,cz);r.render(s,cam)};window.ready=1;</script>

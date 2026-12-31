@@ -1,10 +1,11 @@
-import { CFG, VERSION } from './cfg.js?v=2026-12-29d';
-import { EX, byId } from './ex.js?v=2026-12-29d';
-import { LINES } from './lines.js?v=2026-12-29d';
-import { R } from './text.js?v=2026-12-29d';
-import { makeStage } from './stage.js?v=2026-12-29d';
-import { buildPlan, depth, ease, estimate, E2 } from './plan.js?v=2026-12-29d';
-import * as Au from './audio.js?v=2026-12-29d';
+import { CFG, VERSION } from './cfg.js?v=2026-12-31a';
+import { EX, byId } from './ex.js?v=2026-12-31a';
+import { LINES } from './lines.js?v=2026-12-31a';
+import { R } from './text.js?v=2026-12-31a';
+import { makeStage } from './stage.js?v=2026-12-31a';
+import { COACHES } from './coach.js?v=2026-12-31a';
+import { buildPlan, depth, ease, estimate, E2 } from './plan.js?v=2026-12-31a';
+import * as Au from './audio.js?v=2026-12-31a';
 const $ = (i) => document.getElementById(i), html = (e, s) => { if (e._h !== s) { e._h = s; e.innerHTML = s; } };
 const A = Au.A, st = { ...CFG.start }, G = { mode: 'load', list: ['wide'], P: [], i: 0, base: 0, pt: 0, frames: 0, done: null, preview: 'wide', cam: 0, paused: false, scrub: null };
 const KEY = 'ashikoshi';
@@ -12,23 +13,24 @@ const store = { get() { if (!CFG.SAVE) return {}; try { return JSON.parse(localS
 const day = (n = 0) => { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 const S = makeStage($('view'));
-// おじさん先生は 声を出さず 吹き出しで話す。お姉さん先生は 設定で選んだ声
-const voice = () => (st.coach === 'ojisan' ? 'none' : st.voice);
+// 先生ごとの声（coach.js）。おじさんは 声を出さず 吹き出しで話す
+const voice = () => COACHES[st.coach].voice || st.voice;
+const mute = () => voice() === 'none';
 let talk = null;   // 吹き出しに 出している言葉 { k, until }
 function say(k, sec) { talk = k ? { k, until: sec ? performance.now() + sec * 1000 : 0 } : null; }
 function bubble() {
   const b = $('bubble'); if (talk && talk.until && performance.now() > talk.until) talk = null;
-  const h = talk && st.coach === 'ojisan' && S.coach === 'ojisan' && ($('over').hidden || $('over').classList.contains('low')) && S.head();
+  const h = talk && mute() && S.coach === st.coach && ($('over').hidden || $('over').classList.contains('low')) && S.head();
   if (!h) { b.hidden = true; return; }
   b.hidden = false; html(b, R(LINES[talk.k])); b.classList.toggle('count', /^(n\d|k\d|go)/.test(talk.k));
   // 横向きでは、右の板（えらぶ画面・運動中・おわり）に かぶせない
   const panel = innerWidth > innerHeight && (G.mode === 'home' ? document.querySelector('.panel') : G.mode === 'play' ? document.querySelector('#play footer') : document.querySelector('#over .box'));
   const W = panel ? panel.getBoundingClientRect().left : innerWidth, H = innerHeight; b.style.maxWidth = Math.min(300, W - 16, innerWidth > innerHeight && H < 600 ? 230 : innerWidth * 0.78) + 'px';
   const bw = b.offsetWidth, bh = b.offsetHeight, lie = S.clip === 'HipLift', top = G.mode === 'play' ? $('ttl').getBoundingClientRect().bottom + 4 : 6;
-  let x, y; const side = W > H && H < 600 && !lie && h[0] - 46 - bw > 6;   // 横向きの低い画面では 顔の左に出す
-  if (side) { x = h[0] - 46 - bw; y = Math.max(top, h[1] - bh / 2); }
+  const low = W > H && H < 600 && !lie, side = low && h[0] - 46 - bw > 6, other = low && !side && h[0] + 46 + bw < W - 6;   // 横向きの低い画面では 顔の左（せまければ 右）に出す
+  let x, y; if (side || other) { x = side ? h[0] - 46 - bw : h[0] + 46; y = Math.max(top, h[1] - bh / 2); }
   else { y = Math.max(top, h[1] - bh - (lie ? 40 : 26)); x = Math.max(8, Math.min(W - bw - (y < 58 && W === innerWidth ? 58 : 8), h[0] - bw / 2)); b.style.setProperty('--tail', Math.max(18, Math.min(bw - 18, h[0] - x)) + 'px'); }
-  b.classList.toggle('right', side); b.classList.toggle('down', !side); b.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
+  b.classList.toggle('right', side); b.classList.toggle('left', other); b.classList.toggle('down', !side && !other); b.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
 }
 const show = (m) => { G.mode = m; document.body.dataset.mode = m; $('home').hidden = m !== 'home'; $('play').hidden = m !== 'play'; $('ver').hidden = m === 'play'; layout(true); };
 const dip = () => { const d = $('dip'); d.getAnimations().forEach((a) => a.cancel()); d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' }); };
@@ -36,9 +38,9 @@ const dip = () => { const d = $('dip'); d.getAnimations().forEach((a) => a.cance
 // ── 画面の空いている所を カメラに伝える
 function layout(snap) {
   S.size(); const W = innerWidth, H = innerHeight, land = W > H; let x = 0, y = 0, w = W, h = H;
-  if (G.mode === 'home') { const p = document.querySelector('.panel').getBoundingClientRect(); if (land) w = p.left; else h = p.top; y = 8; h -= 14; if (st.coach === 'ojisan') { y += 56; h -= 56; } }
+  if (G.mode === 'home') { const p = document.querySelector('.panel').getBoundingClientRect(); if (land) w = p.left; else h = p.top; y = 8; h -= 14; if (mute()) { y += 56; h -= 56; } }
   else if (G.mode === 'play') { const f = document.querySelector('#play footer').getBoundingClientRect(), hd = $('ttl').getBoundingClientRect(); y = Math.min(hd.bottom + 6, H * 0.3); if (land) { w = f.left - ($('ring').hidden ? 84 : $('ring').offsetWidth + 20); h = H - y - 14; } else { h = f.top - y - (byId(G.exId) && byId(G.exId).side ? 46 : 14); w = W - (item() && ['rest', 'hold'].includes(item().k) ? $('ring').offsetWidth + 6 : $('ball').offsetWidth + 14); }
-    if (st.coach === 'ojisan' && !(land && H < 600)) { y += 52; h -= 52; }
+    if (mute() && !(land && H < 600)) { y += 52; h -= 52; }
     const rail = $('rail'); rail.style.top = y + 36 + 'px'; rail.style.height = Math.max(90, h - 60) + 'px'; $('ring').style.top = y + h * 0.4 + 'px'; }
   S.rect = [x / W, y / H, w / W, Math.max(60, h) / H]; if (snap) look(true);
 }
@@ -156,8 +158,8 @@ function hud(force) {
   // 声の字幕
   let c = null; for (const q of G.caps) if (q[0] <= G.pt + 0.02 && G.pt < q[2] + 1.4) c = q; if (G.caps.length > 40) G.caps.splice(0, 20);
   const small = c && /^(n\d|k\d)$/.test(c[1]); const b = CFG.beat[st.tempo], up = ex.up;
-  const mute = st.coach === 'ojisan'; if (mute) say(c && c[1]);
-  let cap = c && !small && !mute ? R(LINES[c[1]]) : '';
+  const quiet = mute(); if (quiet) say(c && c[1]);
+  let cap = c && !small && !quiet ? R(LINES[c[1]]) : '';
   if (it.k === 'rep' || it.k === 'down' || it.k === 'up') { const first = it.k === 'down' || (it.k === 'rep' && x < it.d / 2); cap = R((first ? !up : up) ? '下げる' : '上げる'); }
   html($('cap'), `<span>${cap}</span>`);
   const ball = $('ball');
@@ -171,7 +173,7 @@ const DICE = '<svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26
 $('cards').innerHTML = EX.map((e) => `<button class="card" data-id="${e.id}" aria-pressed="false"><img src="img/${e.id}.webp?v=${VERSION}" alt=""><span>${e.name.replace('スプリット', 'スプリット<wbr>').replace('ワイド', 'ワイド<wbr>').replace('ウォール', 'ウォール<wbr>')}</span></button>`).join('') + `<button class="card dice" id="dice">${DICE}<span>ルーレット</span></button>`;
 const VN = { oneesan: 'お姉さん', sasayaki: 'ささやき' };
 function drawHome() {
-  document.querySelectorAll('.card[data-id] img').forEach((i) => { const u = `img/${st.coach === 'ojisan' ? 'o_' : ''}${i.parentNode.dataset.id}.webp?v=${VERSION}`; if (i.getAttribute('src') !== u) i.src = u; });
+  document.querySelectorAll('.card[data-id] img').forEach((i) => { const u = `img/${COACHES[st.coach].pre}${i.parentNode.dataset.id}.webp?v=${VERSION}`; if (i.getAttribute('src') !== u) i.src = u; });
   document.querySelectorAll('.card[data-id]').forEach((c) => { const n = G.list.indexOf(c.dataset.id); c.setAttribute('aria-pressed', n >= 0); c.classList.remove('lit'); const e = c.querySelector('em'); if (e) e.remove(); if (n >= 0 && G.list.length > 1) c.insertAdjacentHTML('afterbegin', `<em>${n + 1}</em>`); });
   const h = G.list.includes('wall'), o = G.list.some((x) => x !== 'wall'); html($('sum'), `<span>${R([o ? st.reps + '回' : '', h ? st.hold + '秒' : ''].filter(Boolean).join('・') || st.reps + '回')} × ${st.sets}セット、${R('休けい')}${st.rest}${R('秒')}</span><u>${R('設定を変える')}</u>`);
   $('go').disabled = !G.list.length; html($('go'), G.list.length ? `はじめる<small style="font-weight:400;font-size:.7em">　${R('約')}${estimate(G.list, st)}<ruby>分<rt>${/[134680]$/.test(estimate(G.list, st)) ? 'ぷん' : 'ふん'}</rt></ruby></small>` : R('運動を選んでください'));
@@ -191,7 +193,7 @@ function spin(add) {
   if (!add) { G.list = []; drawHome(); } $('go').disabled = true; sayUI('roul');
   let i = 0; const go = () => { cs.forEach((c, n) => c.classList.toggle('lit', n === i % 7)); Au.sfx.tick(i); if (i >= total) { setTimeout(() => { spinning = false; G.list.push(hit.id); G.preview = hit.id; G.t0 = clock(); drawHome(); look(false); if (A.ctx) Au.sfx.win(); sayUI('roul2'); if (G.mode === 'home') result(hit); }, 450); return; } i++; setTimeout(go, 55 + Math.pow(i / total, 3) * 330); }; go();
 }
-function sayUI(k) { if (st.coach === 'ojisan') { say(k, Math.max(2.5, Au.vlen('none', k) + 1)); return; } if (A.bufs[voice()] && A.ctx) { Au.hush(); Au.say(voice(), k, A.ctx.currentTime + 0.05); } }
+function sayUI(k) { if (mute()) { say(k, Math.max(2.5, Au.vlen('none', k) + 1)); return; } if (A.bufs[voice()] && A.ctx) { Au.hush(); Au.say(voice(), k, A.ctx.currentTime + 0.05); } }
 function result(ex) {
   over(`<div class="box"><p class="c">${R('今日は…')}</p><h2>${ex.name}</h2><p class="c">${R('使う場所：' + ex.part)}</p><button class="big" data-a="start">これで はじめる</button><div class="row"><button class="sub" data-a="spin">もう${R('一回')} まわす</button>${G.list.length < 4 ? '<button class="sub" data-a="spin+">もう1つ ふやす</button>' : ''}</div><button class="sub" data-a="close">えらぶ${R('画面')}に もどる</button></div>`, 'low');
 }
@@ -208,21 +210,21 @@ const FIG = [
   `<svg viewBox="0 0 104 78" aria-hidden="true"><rect x="5" y="26" width="17" height="31" rx="3" fill="#1f2b47"/><rect x="7.500" y="29" width="12" height="24" fill="#9fd0e6"/><path d="M2 62H102" stroke="#c9a884" stroke-width="4"/><path d="M30 69h36m-31-4-5 4 5 4m26-8 5 4-5 4" stroke="#53617c" stroke-width="2.500" fill="none"/>${BODY(84, 47, .9)}</svg>`,
   `<svg viewBox="0 0 104 78" aria-hidden="true">${BODY(22, 56, .82)}${BODY(80, 56, .82, 1)}<path d="M40 27h22m-7-6 7 6-7 6" stroke="#0f87ab" stroke-width="5" fill="none"/><path d="M62 47H40m7-6-7 6 7 6" stroke="#d9482b" stroke-width="5" fill="none"/><g font-family="sans-serif" font-weight="700" font-size="13" text-anchor="middle"><text x="51" y="17" fill="#0f87ab">1・2</text><text x="51" y="68" fill="#d9482b">3・4</text></g></svg>`,
 ];
-const CRED = `<details class="cred"><summary>クレジット・このアプリについて</summary><p>${R('声：')}chibi-tts / chibi-runtime（Copyright 2026 Sakasegawa、simulacra-inc、Apache License 2.0）、Irodori-TTS（Aratako、MIT License）。「お${R('姉')}さん」「ささやき」は chibi-tts の${R('声')}の${R('追加')}${R('機能')}で${R('学習')}した${R('声')}で、AIによる${R('合成')}${R('音声')}です。${R('録音')}は${R('制作者')}が${R('利用')}を${R('確認')}したものです。</p><p>3Dモデル：threejs モデル${R('置き場')}の「${R('運動のお手本')}トレーナー」（Blender で${R('作成')}）。${R('立つ')}・${R('話す')}${R('動き')}は Quaternius「Universal Animation Library」（CC0）。黒スーツのおじさんは threejs モデル${R('置き場')}のおじさんをもとにしたモデルです。</p><p>${R('表示')}：three.js（MIT License）</p></details>`;
+const CRED = `<details class="cred"><summary>クレジット・このアプリについて</summary><p>${R('声：')}chibi-tts / chibi-runtime（Copyright 2026 Sakasegawa、simulacra-inc、Apache License 2.0）、Irodori-TTS（Aratako、MIT License）。「お${R('姉')}さん」「ささやき」は chibi-tts の${R('声')}の${R('追加')}${R('機能')}で${R('学習')}した${R('声')}で、AIによる${R('合成')}${R('音声')}です。青ジャージの${R('男性')}の${R('声')}は chibi-tts の「やまと」で、AIによる${R('合成')}${R('音声')}です。${R('録音')}は${R('制作者')}が${R('利用')}を${R('確認')}したものです。</p><p>3Dモデル：threejs モデル${R('置き場')}の「${R('運動のお手本')}トレーナー」（Blender で${R('作成')}）。${R('立つ')}・${R('話す')}${R('動き')}は Quaternius「Universal Animation Library」（CC0）。パーカーの${R('女性')}、青ジャージの${R('男性')}、黒スーツのおじさんは threejs モデル${R('置き場')}のモデルをもとにしています。</p><p>${R('表示')}：three.js（MIT License）</p></details>`;
 function openHelp(first) {
   G.helpFirst = first; const play = G.mode === 'play';
   modal(`<p class="c app">${R('筋トレしよう')}</p><h2>${R('使いかた')}</h2><div class="how"><div>${FIG[0]}<p>${R('やりたい運動を選びます。いくつでも選べます。迷ったらルーレット。')}</p></div><div>${FIG[1]}<p>${R('画面を立てて置き、体ぜんぶが動かせる広さまで離れます。')}</p></div><div>${FIG[2]}<p>${R('「1、2」で下げて「3、4」で上げます。声とお手本に合わせましょう。')}</p></div></div>
-  <ul><li>${R('先生は「設定を変える」で、お姉さんと黒スーツのおじさんから選べます。おじさんは、吹き出しで話します。')}</li><li>${R('先生は鏡のように動きます。画面と同じ側の足を動かしてください。')}</li><li>${R('ヒップリフトとカーフレイズは「1、2」で上げて「3、4」で下げます。')}</li><li>${R('音が出ないときは、スマホの消音を切ってください。')}</li><li>${R('続けた日の記録は、この端末の中だけに残ります。')}</li></ul>
+  <ul><li>${R('先生は「設定を変える」で、お姉さん、パーカーの女性、青ジャージの男性、黒スーツのおじさんから選べます。おじさんは、吹き出しで話します。')}</li><li>${R('先生は鏡のように動きます。画面と同じ側の足を動かしてください。')}</li><li>${R('ヒップリフトとカーフレイズは「1、2」で上げて「3、4」で下げます。')}</li><li>${R('音が出ないときは、スマホの消音を切ってください。')}</li><li>${R('続けた日の記録は、この端末の中だけに残ります。')}</li></ul>
   <div class="stick">${btn(play ? 'つづける' : 'はじめる', play ? 'resume' : 'enter')}</div>${CRED}`);
 }
-const SEG = (k, o) => `<div class="seg" role="group">${o.map(([v, t]) => `<button data-seg="${k}" data-v="${v}" aria-pressed="${String(st[k]) === String(v)}">${R(t)}</button>`).join('')}</div>`;
+const SEG = (k, o) => `<div class="seg${o.length > 3 ? ' two' : ''}" role="group">${o.map(([v, t]) => `<button data-seg="${k}" data-v="${v}" aria-pressed="${String(st[k]) === String(v)}">${R(t)}</button>`).join('')}</div>`;
 const STEP = (k, u) => { const a = CFG[k], i = a.indexOf(st[k]); return `<div class="step"><button data-step="${k}" data-d="-1" aria-label="へらす" ${i <= 0 ? 'disabled' : ''}>−</button><b>${st[k]}${R(u)}</b><button data-step="${k}" data-d="1" aria-label="ふやす" ${i >= a.length - 1 ? 'disabled' : ''}>＋</button></div>`; };
 function openSet() {
   const y = ($('over').querySelector('.box') || {}).scrollTop || 0;
   modal(`<h2>${R('設定')}</h2><div class="set">
-  <div><label>${R('先生')}</label>${SEG('coach', [['woman', 'お姉さん'], ['ojisan', 'おじさん']])}</div>
+  <div><label>${R('先生')}</label>${SEG('coach', Object.entries(COACHES).map(([k, c]) => [k, c.name]))}</div>
   <div><label>${R('回数')}<small>${R('前後に開くスクワットは左右それぞれ')}</small></label>${STEP('reps', '回')}</div><div><label>セット${R('数')}</label>${STEP('sets', 'セット')}</div><div><label>${R('休けい')}</label>${STEP('rest', '秒')}</div><div><label>ウォールシット<small>${R('がまんする長さ')}</small></label>${STEP('hold', '秒')}</div>
-  <div><label>${R('声')}</label>${st.coach === 'ojisan' ? `<p>${R('なし（吹き出しで話します）')}</p>` : SEG('voice', [['oneesan', 'お姉さん'], ['sasayaki', 'ささやき']])}</div><div><label>${R('数える速さ')}</label>${SEG('tempo', [['slow', 'ゆっくり'], ['mid', 'ふつう'], ['fast', 'はやめ']])}</div><div><label>${R('音楽')}</label>${SEG('music', [[true, 'あり'], [false, 'なし']])}</div><div><label>${R('さいごの伸び')}</label>${SEG('cool', [[true, 'あり'], [false, 'なし']])}</div></div><div class="stick">${btn(R('決める'), 'setok')}</div>`); $('over').querySelector('.box').scrollTop = y;
+  <div><label>${R('声')}</label>${mute() ? `<p>${R('なし（吹き出しで話します）')}</p>` : COACHES[st.coach].voice ? `<p>${R('男の人の声')}</p>` : SEG('voice', [['oneesan', 'お姉さん'], ['sasayaki', 'ささやき']])}</div><div><label>${R('数える速さ')}</label>${SEG('tempo', [['slow', 'ゆっくり'], ['mid', 'ふつう'], ['fast', 'はやめ']])}</div><div><label>${R('音楽')}</label>${SEG('music', [[true, 'あり'], [false, 'なし']])}</div><div><label>${R('さいごの伸び')}</label>${SEG('cool', [[true, 'あり'], [false, 'なし']])}</div></div><div class="stick">${btn(R('決める'), 'setok')}</div>`); $('over').querySelector('.box').scrollTop = y;
 }
 $('over').addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return; const a = b.dataset.a; if (b.dataset.seg) { const k = b.dataset.seg, v = b.dataset.v; if (k === 'coach') { await coach(v); if (!$('over').hidden && $('over').querySelector('.set')) openSet(); return; } st[k] = v === 'true' ? true : v === 'false' ? false : v; openSet(); if (k === 'voice') { await Au.unlock(); try { await Au.loadVoice(v); if (st.voice === v) sayUI('g17'); } catch (x) { /* 始めるときに もう一回 読みこむ */ } } return; }

@@ -1,6 +1,6 @@
 // 音。時計は AudioContext の時刻を使う（声と動きを 同じ時計で動かすため）
-import { CFG, VERSION } from './cfg.js?v=2026-12-29d';
-import { LINES } from './lines.js?v=2026-12-29d';
+import { CFG, VERSION } from './cfg.js?v=2026-12-31a';
+import { LINES } from './lines.js?v=2026-12-31a';
 // 声の名前が 'none' のときは 音を出さず、吹き出しを読む長さだけを返す
 const readLen = (k) => (/^(n\d|k\d|go)/.test(k) ? 0.8 : Math.min(/^(g\d|left|half|f_)/.test(k) ? 2.3 : 9, 0.6 + LINES[k].length * 0.12));
 export const A = { ctx: null, bufs: {}, meta: null, shift: {}, manual: null, music: true };
